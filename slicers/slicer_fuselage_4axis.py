@@ -1,0 +1,41 @@
+import airfoil_library
+
+FILE_FUSELAGE = airfoil_library.root_dir + "airfoils\\fuselage.dat"
+
+FEEDRATE = 1500 # mm/min
+FUSELAGE_LENGTH = 914.4 # mm
+FUSELAGE_HEIGHT = 135 # height of fuselage top above the bed (mm)
+# cosmos EPS foam fuselages are 36"L x 5"H x 2.5"W and g-code starts from top rear corner
+
+output_file_path = airfoil_library.root_dir + "gcodes\\fuselage_" + airfoil_library.cur_time + "_4axis.cnc"
+gcode_file = open(output_file_path, "w")
+file_extension = FILE_FUSELAGE.split(".")[-1]
+
+if file_extension == "afl":
+    points = airfoil_library.readDat(afl_path=FILE_FUSELAGE)[2]
+elif file_extension == "dat":
+    points = airfoil_library.readDat(dat_path=FILE_FUSELAGE)
+
+points = airfoil_library.setChord(airfoil_points=points, chord=FUSELAGE_LENGTH)
+points = airfoil_library.applyOffset(airfoil_points=points, x_offset=1, y_offset=FUSELAGE_HEIGHT)
+
+gcode_file.write("; Fuselage 4-axis\n")
+gcode_file.write("; Chord: " + str(FUSELAGE_LENGTH) + " mm | Chord height: " + str(FUSELAGE_HEIGHT) + " mm\n")
+gcode_file.write("; Requested FEEDRATE: " + str(FEEDRATE) + "mm/s | Chord height: " + str(FUSELAGE_HEIGHT) + " mm\n\n")
+
+gcode_file.write(airfoil_library.gcodeHeader())
+
+[x_i, y_i] = [points[0][0], points[0][1]]
+gcode_file.write(airfoil_library.move2Axis(x_i, y_i, FEEDRATE))
+
+for i in range(1, len(points)):
+    [x, y] = [points[i][0], points[i][1]]
+    [x_p, y_p] = [points[i - 1][0], points[i - 1][1]]
+
+    gcode_file.write(airfoil_library.move2Axis(x, y, FEEDRATE))
+
+gcode_file.write("\n")
+gcode_file.write("G94 ; Return to units/mm motion mode\n")
+
+print("Wing g-code file:", output_file_path)
+gcode_file.close()
